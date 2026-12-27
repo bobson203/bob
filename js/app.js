@@ -1001,11 +1001,44 @@
     }
   }
 
-  function openDriveModal() {
+  function getPairingUrl() {
+    const cfg = GoogleDriveSync.getConfig();
+    if (!cfg.gasUrl) return "";
+    const base = location.origin + location.pathname;
+    const hash = new URLSearchParams({ gas: cfg.gasUrl, token: cfg.apiToken || "" }).toString();
+    return `${base}#${hash}`;
+  }
+
+  function renderPairingQr() {
+    const url = getPairingUrl();
+    const wrap = document.getElementById("qrCanvasWrap");
+    const hint = document.getElementById("qrEmptyHint");
+    const canvas = document.getElementById("pairingQrCanvas");
+    if (!url || !window.LocalQRCode) {
+      wrap.classList.add("hidden");
+      hint.classList.remove("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    hint.classList.add("hidden");
+    try {
+      LocalQRCode.renderToCanvas(canvas, url, 240);
+    } catch (e) {
+      hint.textContent = "QR Code 產生失敗：" + e.message;
+      wrap.classList.add("hidden");
+      hint.classList.remove("hidden");
+    }
+  }
+
+  function openDriveModal(focusQr = false) {
     const cfg = GoogleDriveSync.getConfig();
     document.getElementById("gasUrlInput").value = cfg.gasUrl || "";
     document.getElementById("gasTokenInput").value = cfg.apiToken || "";
     document.getElementById("driveModal").classList.remove("hidden");
+    renderPairingQr();
+    if (focusQr) {
+      document.getElementById("qrPairingBox").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
 
   // ==========================================
@@ -1041,7 +1074,8 @@
   document.getElementById("closeLoanModal").addEventListener("click", () => document.getElementById("loanModal").classList.add("hidden"));
   document.getElementById("cancelLoanModal").addEventListener("click", () => document.getElementById("loanModal").classList.add("hidden"));
 
-  document.getElementById("btnDriveSettings").addEventListener("click", openDriveModal);
+  document.getElementById("btnDriveSettings").addEventListener("click", () => openDriveModal(false));
+  document.getElementById("btnMobileQr").addEventListener("click", () => openDriveModal(true));
   document.getElementById("closeDriveModal").addEventListener("click", () => document.getElementById("driveModal").classList.add("hidden"));
   document.getElementById("cancelDriveModal").addEventListener("click", () => document.getElementById("driveModal").classList.add("hidden"));
   document.getElementById("saveDriveModal").addEventListener("click", () => {
@@ -1049,9 +1083,28 @@
       gasUrl: document.getElementById("gasUrlInput").value,
       apiToken: document.getElementById("gasTokenInput").value
     });
-    document.getElementById("driveModal").classList.add("hidden");
     updateStatusBadges();
-    showToast("已儲存 Google Drive 連線設定！");
+    renderPairingQr();
+    showToast("已儲存 Google Drive 連線設定，並更新手機掃碼 QR Code！");
+  });
+  document.getElementById("btnCopyPairingUrl").addEventListener("click", async () => {
+    const url = getPairingUrl();
+    if (!url) return showToast("尚未設定 Google Drive 連線網址");
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("已複製一次性綁定網址（請勿透過公開短網址轉發）");
+    } catch {
+      prompt("請手動複製下方綁定網址：", url);
+    }
+  });
+  document.getElementById("btnCopyShortUrl").addEventListener("click", async () => {
+    const shortUrl = location.origin + location.pathname;
+    try {
+      await navigator.clipboard.writeText(shortUrl);
+      showToast("已複製平常短網址：" + shortUrl);
+    } catch {
+      prompt("請手動複製平常短網址：", shortUrl);
+    }
   });
   document.getElementById("btnTestDriveConn").addEventListener("click", async () => {
     GoogleDriveSync.saveConfig({
