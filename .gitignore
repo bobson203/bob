@@ -1,0 +1,7 @@
+# 個人隱私財務資料（請勿提交至公開 GitHub 儲存庫！）
+private/
+*.personal.json
+*personal-data*.json
+.env
+.DS_Store
+Thumbs.db
