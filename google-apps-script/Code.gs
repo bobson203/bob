@@ -227,12 +227,30 @@ function fetchSingleYahooPrice_(symbol) {
 // ==========================================
 function loadState_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  // 1) 優先讀取隱藏工作表 _STATE_JSON
   const sh = ss.getSheetByName(STATE_SHEET_NAME);
   if (sh) {
     const chunks = sh.getRange("A1:A50").getValues().map(r => r[0]).filter(Boolean);
     if (chunks.length) {
       return JSON.parse(chunks.join(""));
     }
+  }
+  // 2) 若尚未寫入工作表，自動從同一個 Google Drive 資料夾讀取 wealth_tracker_state.json
+  try {
+    const ssFile = DriveApp.getFileById(ss.getId());
+    const parents = ssFile.getParents();
+    const folder = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+    const files = folder.getFilesByName(DRIVE_JSON_FILENAME);
+    if (files.hasNext()) {
+      const text = files.next().getBlob().getDataAsString("UTF-8");
+      if (text) {
+        const parsed = JSON.parse(text);
+        saveState_(parsed); // 自動同步回 _STATE_JSON 加速下次讀取
+        return parsed;
+      }
+    }
+  } catch (e) {
+    Logger.log("讀取 Drive JSON 失敗: " + e.message);
   }
   return null;
 }
