@@ -1185,6 +1185,19 @@
 
   window.addEventListener("resize", () => requestAnimationFrame(() => renderActiveCharts(computeMetrics())));
 
+  // 支援從網址 hash 自動綁定連線 (#gas=...&token=...)，設定後立即清除網址列敏感參數
+  (function applyUrlHashConfig() {
+    if (!location.hash || location.hash.length < 2) return;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const gas = params.get("gas");
+    const token = params.get("token");
+    if (gas && gas.startsWith("https://script.google.com/")) {
+      GoogleDriveSync.saveConfig({ gasUrl: gas, apiToken: token || "" });
+      history.replaceState(null, "", location.pathname + location.search);
+      showToast("已自動套用 Google Drive 雲端連線設定，正在讀取您的雲端資料...");
+    }
+  })();
+
   // Init
   renderAll();
   if (GoogleDriveSync.isConfigured()) {
