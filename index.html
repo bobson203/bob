@@ -67,7 +67,7 @@
 
         <div class="card col-7">
           <h2 class="section-title">跨市場前十大單一標的排行 (台幣換算)</h2>
-          <p class="section-desc">自動彙整台股、美股、日股與員工儲蓄會市值</p>
+          <p class="section-desc">自動彙整台股、美股、日股與其他資產市值</p>
           <div style="height:260px;"><canvas id="chartTop10" style="width:100%;height:100%;"></canvas></div>
         </div>
       </div>
@@ -118,7 +118,7 @@
             <button class="subtab-btn active" data-market="tw">台股明細</button>
             <button class="subtab-btn" data-market="us">美股明細</button>
             <button class="subtab-btn" data-market="jp">日股明細</button>
-            <button class="subtab-btn" data-market="sav">員工儲蓄會</button>
+            <button class="subtab-btn" data-market="sav">其他資產</button>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <input id="holdingSearchInput" type="text" class="input" placeholder="搜尋標的或代號..." style="width:180px;" />
@@ -319,7 +319,7 @@
 
         <div class="card stack">
           <div>
-            <h2 class="section-title">台股與儲蓄會預估年股利來源</h2>
+            <h2 class="section-title">台股與其他資產預估年股利來源</h2>
             <p class="section-desc">自動依持股明細之股數與每股股利即時計算</p>
             <div style="height:210px;"><canvas id="chartDividends" style="width:100%;height:100%;"></canvas></div>
           </div>
