@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人資產與貸款現金流管理系統 | GitHub Pages + Google Drive</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h1>個人財務管理儀表板</h1>
+          <span id="syncStatusBadge" class="badge badge-warning">本機離線模式</span>
+          <span id="priceSyncBadge" class="badge">收盤價：尚未更新</span>
+        </div>
+        <p>GitHub Pages 網頁版 × Google Drive 雲端同步 × 每日台/美/日股收盤價 × 貸款每期本息自動試算串接</p>
+      </div>
+      <div class="toolbar">
+        <button id="btnUpdatePrices" class="btn btn-primary" title="透過 Google Drive 後端抓取最新台/美/日股收盤價與匯率">⟳ 更新台美日股價</button>
+        <button id="btnSaveDrive" class="btn btn-success" title="將最新持股、貸款攤還表與現金流寫入 Google Drive 檔案">☁ 寫入 Google Drive</button>
+        <button id="btnLoadDrive" class="btn" title="從 Google Drive 讀取最新資料">↓ 讀取雲端</button>
+        <button id="btnDriveSettings" class="btn">⚙ 雲端設定</button>
+        <label class="btn" style="cursor:pointer;">
+          ↑ 匯入 JSON
+          <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btnExportJson" class="btn">↓ 備份 JSON</button>
+        <button id="btnToggleTheme" class="btn" title="切換深色/淺色主題">◐ 主題</button>
+      </div>
+    </header>
+
+    <!-- Primary Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="overview">資產總覽與持股</button>
+      <button class="tab-btn" data-tab="loans">貸款條件試算與每期攤還表</button>
+      <button class="tab-btn" data-tab="trajectory">資產軌跡 (歷史曲線)</button>
+      <button class="tab-btn" data-tab="cashflow">現金流量表與股利</button>
+    </nav>
+
+    <!-- ==================== TAB 1: 資產總覽 ==================== -->
+    <section id="tab-overview" class="stack">
+      <div id="overviewKpis" class="grid-4"></div>
+
+      <div class="grid-12">
+        <div class="card col-5">
+          <div class="row-between">
+            <div>
+              <h2 class="section-title">資產配置結構</h2>
+              <p class="section-desc">投資報表口徑（滑鼠移至圓環查看明細）</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
+              <label>USD <input id="fxUsdInput" type="number" step="0.01" class="input input-sm" style="width:68px;" /></label>
+              <label>JPY <input id="fxJpyInput" type="number" step="0.0001" class="input input-sm" style="width:74px;" /></label>
+            </div>
+          </div>
+          <div class="grid-2" style="align-items:center;">
+            <div style="width:100%;max-width:210px;aspect-ratio:1/1;margin:0 auto;">
+              <canvas id="chartDonutAlloc" style="width:100%;height:100%;"></canvas>
+            </div>
+            <div id="legendDonutAlloc"></div>
+          </div>
+        </div>
+
+        <div class="card col-7">
+          <h2 class="section-title">跨市場前十大單一標的排行 (台幣換算)</h2>
+          <p class="section-desc">自動彙整台股、美股、日股與員工儲蓄會市值</p>
+          <div style="height:260px;"><canvas id="chartTop10" style="width:100%;height:100%;"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="card col-7">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h2 class="section-title">標準會計口徑資產負債表 (自動串接貸款引擎)</h2>
+              <p class="section-desc" style="margin-bottom:0;">負債餘額由「貸款試算」分頁即時連動，資產 = 負債 + 淨資產</p>
+            </div>
+            <span class="badge badge-success">即時連動</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>會計科目</th>
+                  <th class="num">金額 (NT$)</th>
+                  <th class="num">佔總資產比</th>
+                  <th>來源說明</th>
+                </tr>
+              </thead>
+              <tbody id="balanceSheetBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-5 stack">
+          <div>
+            <h2 class="section-title">幣別部位配置</h2>
+            <div id="currencyBars" class="stack" style="gap:10px;margin-top:10px;"></div>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:14px;">
+            <div class="row-between" style="margin-bottom:8px;">
+              <h2 class="section-title" style="margin:0;">現金、債券與不動產設定</h2>
+              <span class="text-muted" style="font-size:11.5px;">修改即自動重算</span>
+            </div>
+            <div class="form-grid" id="cashOthersForm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable Holdings Card -->
+      <div class="card stack">
+        <div class="row-between">
+          <div class="subtabs" id="marketSubtabs">
+            <button class="subtab-btn active" data-market="tw">台股明細</button>
+            <button class="subtab-btn" data-market="us">美股明細</button>
+            <button class="subtab-btn" data-market="jp">日股明細</button>
+            <button class="subtab-btn" data-market="sav">員工儲蓄會</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="holdingSearchInput" type="text" class="input" placeholder="搜尋標的或代號..." style="width:180px;" />
+            <button id="btnAddHolding" class="btn btn-primary">+ 新增持股</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="holdingsHead"></thead>
+            <tbody id="holdingsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 貸款試算與每期攤還表 ==================== -->
+    <section id="tab-loans" class="stack hidden">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">貸款總覽與自動串接中心</h2>
+            <p class="section-desc" style="margin-bottom:0;">
+              輸入各筆貸款的本金、年利率、期數、寬限期與起貸年月，系統自動計算「每一期本金與利息」，並即時串入資產負債表與現金流量表。
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
+              基準計算年月
+              <input id="loanRefMonthInput" type="month" class="input" style="width:148px;" />
+            </label>
+            <button id="btnAddLoan" class="btn btn-primary">+ 新增貸款</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="loanKpis" class="grid-4"></div>
+
+      <!-- Loan List + Quick Editor -->
+      <div class="card stack">
+        <div class="row-between">
+          <h2 class="section-title" style="margin:0;">貸款條件清單（點選任一筆可檢視下方每期本息圖表與攤還表）</h2>
+          <button id="btnSyncLoansToDrive" class="btn btn-success">☁ 將貸款與每期攤還表寫回 Google Drive</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>貸款名稱</th>
+                <th>類別</th>
+                <th class="num">期初本金</th>
+                <th class="num">年利率</th>
+                <th class="center">期數 / 寬限</th>
+                <th class="center">起貸年月</th>
+                <th class="num">基準月餘額</th>
+                <th class="num">當期月付金</th>
+                <th class="num">當期本金</th>
+                <th class="num">當期利息</th>
+                <th class="num">清償進度</th>
+                <th class="center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="loanSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Selected Loan Schedule Chart + Table -->
+      <div class="grid-12">
+        <div class="card col-12">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h2 id="selectedLoanTitle" class="section-title">單筆貸款本金 vs 利息攤還趨勢</h2>
+              <p id="selectedLoanMeta" class="section-desc" style="margin-bottom:0;"></p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="loanChartGranularity" style="width:130px;">
+                <option value="yearly">依年度彙總檢視</option>
+                <option value="monthly24">近 24 期月明細</option>
+              </select>
+              <button id="btnExportLoanCsv" class="btn">↓ 匯出此筆每期攤還表 CSV</button>
+            </div>
+          </div>
+          <div style="height:260px;"><canvas id="chartLoanAmort" style="width:100%;height:100%;"></canvas></div>
+        </div>
+
+        <div class="card col-12">
+          <div class="row-between" style="margin-bottom:8px;">
+            <h2 class="section-title" style="margin:0;">完整每期還款明細表（綠色標記為基準年月當期）</h2>
+            <span id="loanScheduleCount" class="badge"></span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th class="center">期數</th>
+                  <th class="center">還款年月</th>
+                  <th class="num">期初本金</th>
+                  <th class="num">當期月付金</th>
+                  <th class="num">償還本金</th>
+                  <th class="num">利息費用</th>
+                  <th class="num">期末剩餘本金</th>
+                  <th class="num">累計已還本金</th>
+                  <th class="num">清償進度</th>
+                </tr>
+              </thead>
+              <tbody id="loanScheduleBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 資產軌跡 ==================== -->
+    <section id="tab-trajectory" class="stack hidden">
+      <div id="trajKpis" class="grid-4"></div>
+
+      <div class="card stack">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">總資產歷史成長曲線</h2>
+            <p class="section-desc" style="margin-bottom:0;">每日自動更新股價時可自動寫入當日快照，或手動記錄今日資產</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <div class="subtabs" id="trajRangeBtns">
+              <button class="subtab-btn active" data-range="all">全部</button>
+              <button class="subtab-btn" data-range="3y">近 3 年</button>
+              <button class="subtab-btn" data-range="1y">近 1 年</button>
+            </div>
+            <button id="btnSnapshotToday" class="btn btn-primary">+ 記錄今日資產快照</button>
+          </div>
+        </div>
+        <div style="height:310px;"><canvas id="chartTrajLine" style="width:100%;height:100%;"></canvas></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="section-title">各年度年底資產與年度淨增額</h2>
+          <p class="section-desc">檢視每年複利加速成效</p>
+          <div style="height:250px;"><canvas id="chartAnnualBars" style="width:100%;height:100%;"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="row-between" style="margin-bottom:8px;">
+            <h2 class="section-title" style="margin:0;">歷史資產明細紀錄</h2>
+            <select id="trajYearSelect" style="width:130px;"></select>
+          </div>
+          <div class="table-scroll" style="max-height:260px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th class="num">總資產 (NT$)</th>
+                  <th class="num">較前次增減</th>
+                  <th class="num">累計報酬</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody id="trajTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 現金流量表 ==================== -->
+    <section id="tab-cashflow" class="stack hidden">
+      <div id="cfKpis" class="grid-4"></div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div>
+            <h2 class="section-title">全年 12 個月現金流入預估結構</h2>
+            <p class="section-desc" style="margin-bottom:0;">薪資、租金與 00772B 月配息自動與資產總覽連動</p>
+          </div>
+          <div id="monthlyCfLegend" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;"></div>
+        </div>
+        <div style="height:280px;"><canvas id="chartMonthlyCf" style="width:100%;height:100%;"></canvas></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="row-between" style="margin-bottom:8px;">
+            <h2 class="section-title" style="margin:0;">月度損益與三大活動現金流（自動串接貸款本息）</h2>
+            <span class="badge badge-primary">與貸款表連動</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>活動類別 / 明細</th>
+                  <th class="num">月金額 (NT$)</th>
+                  <th class="num">年化金額 (NT$)</th>
+                </tr>
+              </thead>
+              <tbody id="cfActivityBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div>
+            <h2 class="section-title">台股與儲蓄會預估年股利來源</h2>
+            <p class="section-desc">自動依持股明細之股數與每股股利即時計算</p>
+            <div style="height:210px;"><canvas id="chartDividends" style="width:100%;height:100%;"></canvas></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>標的</th>
+                  <th class="num">股數</th>
+                  <th class="num">每股股利</th>
+                  <th class="num">預估年股利</th>
+                  <th class="num">殖利率</th>
+                </tr>
+              </thead>
+              <tbody id="divTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="section-title">每月基礎資產累積計畫（含貸款本金還款）</h2>
+          <p id="dcaTargetSubtitle" class="section-desc"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>累積項目</th>
+                  <th>類別</th>
+                  <th class="num">月投入</th>
+                  <th class="num">年化金額</th>
+                  <th class="num">佔比</th>
+                </tr>
+              </thead>
+              <tbody id="dcaTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">月生活費與年度固定支出預算</h2>
+          <p class="section-desc">計入生活費、保險與稅金後的年度現金收支評估</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>支出項目</th>
+                  <th class="num">單次金額</th>
+                  <th class="num">頻率</th>
+                  <th class="num">年度合計</th>
+                </tr>
+              </thead>
+              <tbody id="expenseTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MODAL: 貸款新增/編輯 ==================== -->
+  <div id="loanModal" class="modal-backdrop hidden">
+    <div class="modal stack">
+      <div class="row-between">
+        <h2 id="loanModalTitle" class="section-title" style="margin:0;">編輯貸款條件</h2>
+        <button id="closeLoanModal" class="btn">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>貸款名稱</label>
+          <input id="lmName" class="input" placeholder="例：房貸 1" />
+        </div>
+        <div class="field">
+          <label>負債分類</label>
+          <select id="lmCategory">
+            <option value="long">長期負債 (房貸)</option>
+            <option value="short">短期負債 (信貸)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>期初貸款本金 (NT$)</label>
+          <input id="lmPrincipal" type="number" step="1000" class="input" />
+        </div>
+        <div class="field">
+          <label>年利率 (%)</label>
+          <input id="lmRate" type="number" step="0.01" class="input" placeholder="例：2.18" />
+        </div>
+        <div class="field">
+          <label>總期數 (月，例 30年=360)</label>
+          <input id="lmTotalMonths" type="number" step="1" class="input" />
+        </div>
+        <div class="field">
+          <label>寬限期 (月，無寬限填 0)</label>
+          <input id="lmGraceMonths" type="number" step="1" class="input" value="0" />
+        </div>
+        <div class="field">
+          <label>起貸年月 (第1期還款月)</label>
+          <input id="lmStartDate" type="month" class="input" />
+        </div>
+        <div class="field">
+          <label>還款方式</label>
+          <select id="lmMethod">
+            <option value="annuity">本息平均攤還 (每月固定月付金)</option>
+            <option value="equal_principal">本金平均攤還 (每月固定本金)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Instant Preview Box -->
+      <div id="loanPreviewBox" class="card-subtle" style="font-size:12.5px;"></div>
+
+      <div class="row-between">
+        <span class="text-muted" style="font-size:11.5px;">儲存後將自動重算並串入資產負債表與現金流量表</span>
+        <div style="display:flex;gap:8px;">
+          <button id="cancelLoanModal" class="btn">取消</button>
+          <button id="saveLoanModal" class="btn btn-primary">儲存並套用試算</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: Google Drive 連線設定 ==================== -->
+  <div id="driveModal" class="modal-backdrop hidden">
+    <div class="modal stack">
+      <div class="row-between">
+        <h2 class="section-title" style="margin:0;">Google Drive 雲端同步與每日股價排程設定</h2>
+        <button id="closeDriveModal" class="btn">✕</button>
+      </div>
+      <div class="card-subtle" style="font-size:12px;line-height:1.65;">
+        <strong>設定方式（只要 3 分鐘，完全免費）：</strong><br />
+        1. 在您的 Google Drive 建立一個 Google Sheets，點選上方選單「擴充功能 → Apps Script」。<br />
+        2. 將本專案 <code>google-apps-script/Code.gs</code> 全部貼上並儲存，設定您的自訂 <code>API_TOKEN</code>。<br />
+        3. 點選右上角「部署 → 新增部署作業 → 網頁應用程式」（執行身分：我；存取權限：所有人），複製產生的 Web App URL 貼在下方！<br />
+        4. 在 Apps Script 編輯器執行一次 <code>setupDailyTrigger()</code>，即開啟<strong>每天自動抓取台/美/日股收盤價並寫入 Google Drive</strong>！
+      </div>
+      <div class="stack" style="gap:10px;">
+        <div class="field">
+          <label>Google Apps Script 網頁應用程式網址 (Web App URL)</label>
+          <input id="gasUrlInput" class="input" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+        </div>
+        <div class="field">
+          <label>個人存取金鑰 (API Token，與 Code.gs 內設定一致)</label>
+          <input id="gasTokenInput" type="password" class="input" placeholder="輸入您於 Code.gs 設定的秘密金鑰" />
+        </div>
+      </div>
+      <div class="row-between">
+        <button id="btnTestDriveConn" class="btn">測試連線</button>
+        <div style="display:flex;gap:8px;">
+          <button id="cancelDriveModal" class="btn">取消</button>
+          <button id="saveDriveModal" class="btn btn-primary">儲存連線設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: 新增持股 ==================== -->
+  <div id="holdingModal" class="modal-backdrop hidden">
+    <div class="modal stack">
+      <div class="row-between">
+        <h2 class="section-title" style="margin:0;">新增投資標的</h2>
+        <button id="closeHoldingModal" class="btn">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>市場</label>
+          <select id="hmMarket">
+            <option value="tw">台股 (TWD)</option>
+            <option value="us">美股 (USD)</option>
+            <option value="jp">日股 (JPY)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>標的名稱</label>
+          <input id="hmName" class="input" placeholder="例：台積電 / NVDA / 6981 村田" />
+        </div>
+        <div class="field">
+          <label>Yahoo Finance 代號（自動更新收盤價用）</label>
+          <input id="hmTicker" class="input" placeholder="台股 .TW/.TWO、美股 NVDA、日股 .T" />
+        </div>
+        <div class="field">
+          <label>持有股數</label>
+          <input id="hmShares" type="number" step="1" class="input" />
+        </div>
+        <div class="field">
+          <label>目前現價（原幣）</label>
+          <input id="hmPrice" type="number" step="0.01" class="input" />
+        </div>
+        <div class="field">
+          <label>預估年每股股利（台股填寫，無則 0）</label>
+          <input id="hmDps" type="number" step="0.01" class="input" value="0" />
+        </div>
+      </div>
+      <div class="row-between">
+        <span class="text-muted" style="font-size:11.5px;">台股代號範例：2330.TW（上市）、00772B.TWO（上櫃）；日股：6981.T</span>
+        <div style="display:flex;gap:8px;">
+          <button id="cancelHoldingModal" class="btn">取消</button>
+          <button id="saveHoldingModal" class="btn btn-primary">新增標的</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="globalTooltip" class="tooltip hidden"></div>
+  <div id="globalToast" class="toast hidden"></div>
+
+  <script src="js/demo-data.js"></script>
+  <script src="js/loan-engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/sync-google-drive.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
