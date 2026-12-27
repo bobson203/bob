@@ -151,7 +151,7 @@ function dailyMarketUpdate() {
     });
   });
 
-  // 連動儲蓄會玉山金股價
+  // 連動其他資產玉山金股價
   const esun = (state.holdings.tw || []).find(h => (h.ticker || "").indexOf("2884") === 0);
   if (esun && state.savingsClub) {
     state.savingsClub.price = esun.price;
@@ -366,7 +366,7 @@ function syncAllSheets_(state, summary) {
     ["房信貸當月利息費用（串接貸款表）", -Math.round(calc.monthlyLoanInterest), -Math.round(calc.monthlyLoanInterest * 12)],
     ["房信貸當月償還本金（串接貸款表）", -Math.round(calc.monthlyLoanPrincipal), -Math.round(calc.monthlyLoanPrincipal * 12)],
     ["房信貸當月總還款（本+息）", -Math.round(calc.monthlyLoanPayment), -Math.round(calc.monthlyLoanPayment * 12)],
-    ["預估全年股利總額（台股+儲蓄會）", Math.round((calc.totalAnnualDividend || 0) / 12), Math.round(calc.totalAnnualDividend || 0)]
+    ["預估全年股利總額（台股+其他資產）", Math.round((calc.totalAnnualDividend || 0) / 12), Math.round(calc.totalAnnualDividend || 0)]
   ];
   sh4.getRange(1, 1, rows4.length, 3).setValues(rows4);
   sh4.getRange("A1:C1").setFontWeight("bold").setBackground("#2F5597").setFontColor("#FFFFFF");

@@ -62,7 +62,7 @@
     const jpValJpy = state.holdings.jp.reduce((s, h) => s + h.shares * h.price, 0);
     const jpValTwd = jpValJpy * fxJpy;
 
-    // 儲蓄會自動連動 2884.TW 現價（若台股表內有 2884）
+    // 其他資產自動連動 2884.TW 現價（若台股表內有 2884）
     const esunStock = state.holdings.tw.find(h => (h.ticker || "").startsWith("2884"));
     const scPrice = esunStock ? esunStock.price : sc.price;
     const scStockVal = sc.shares * scPrice;
@@ -115,7 +115,7 @@
     const allDividends = [
       ...twDividends,
       {
-        name: sc.stockName || "玉山金 (儲蓄會)",
+        name: sc.stockName || "玉山金",
         ticker: sc.ticker,
         shares: sc.shares,
         dps: Number(sc.annualDps) || 0,
@@ -242,7 +242,7 @@
     // Balance Sheet
     const pct = (v) => m.stdTotalAssets > 0 ? ((v / m.stdTotalAssets) * 100).toFixed(2) + "%" : "0%";
     document.getElementById("balanceSheetBody").innerHTML = `
-      <tr><td>金融投資部位 (台/美/日股、債、基金、儲蓄會)</td><td class="num">${fmt(m.totalFinancialAssets)}</td><td class="num">${pct(m.totalFinancialAssets)}</td><td class="text-muted">即時隨收盤價與匯率連動</td></tr>
+      <tr><td>金融投資部位 (台/美/日股、債、基金、其他資產)</td><td class="num">${fmt(m.totalFinancialAssets)}</td><td class="num">${pct(m.totalFinancialAssets)}</td><td class="text-muted">即時隨收盤價與匯率連動</td></tr>
       <tr><td>固定資產 — 房屋市價 (${state.cashAndOthers.houseAreaPing}坪)</td><td class="num">${fmt(m.houseMarketVal)}</td><td class="num">${pct(m.houseMarketVal)}</td><td class="text-muted">每坪 ${fmt(state.cashAndOthers.housePricePerPing)}</td></tr>
       <tr><td>現金及約當現金 (台/美/日存款)</td><td class="num">${fmt(m.totalCash)}</td><td class="num">${pct(m.totalCash)}</td><td class="text-muted">含台幣/美元/日圓存款</td></tr>
       <tr><td>其他應收款 (股東退回款)</td><td class="num">${fmt(m.otherReceivable)}</td><td class="num">${pct(m.otherReceivable)}</td><td class="text-muted">尚餘未收回金額</td></tr>
@@ -317,7 +317,7 @@
           <td class="num text-success"><strong>+${m.scRoiPct.toFixed(2)}%</strong></td>
         </tr>
         <tr>
-          <td>儲蓄會現金</td>
+          <td>其他資產現金</td>
           <td>-</td>
           <td class="num"><input type="number" class="input input-sm" id="scCashInp" value="${sc.cash}" /></td>
           <td class="num">1.00</td>
@@ -326,7 +326,7 @@
           <td class="num">-</td>
         </tr>
         <tr class="total-row">
-          <td colspan="4">儲蓄會合計（獲利 +NT$${fmt(m.scProfit)}）</td>
+          <td colspan="4">其他資產合計（獲利 +NT$${fmt(m.scProfit)}）</td>
           <td class="num">NT$${fmt(m.scTotal)}</td>
           <td class="num">NT$${fmt(sc.totalCost)}</td>
           <td class="num text-success">+${m.scRoiPct.toFixed(2)}%</td>
@@ -618,7 +618,7 @@
         <div class="kpi-sub text-success">目標 ${fmt(cf.annualTargetAccumulation)} ・ 達成率 ${goalPct.toFixed(1)}%</div>
       </div>
       <div class="card">
-        <div class="kpi-label">預估全年股利 (台股 + 儲蓄會)</div>
+        <div class="kpi-label">預估全年股利 (台股 + 其他資產)</div>
         <div class="kpi-val tabular-nums text-success">NT$${fmt(m.totalAnnualDividend)}</div>
         <div class="kpi-sub">平均殖利率 ${m.avgDivYieldPct.toFixed(2)}% (月均 ${fmt(m.totalAnnualDividend / 12)})</div>
       </div>
@@ -632,7 +632,7 @@
     document.getElementById("cfActivityBody").innerHTML = `
       <tr class="total-row"><td>工作現金流淨額 (薪資 − 雜支)</td><td class="num text-success">+${fmt(m.netWorkCF)}</td><td class="num text-success">+${fmt(m.netWorkCF * 12)}</td></tr>
       <tr><td class="text-muted">　投資流入：租金 (${fmt(m.monthlyRent)}) + ETF月配息 (${fmt(m.monthlyEtfDiv)})</td><td class="num">+${fmt(m.monthlyRent + m.monthlyEtfDiv)}</td><td class="num">+${fmt((m.monthlyRent + m.monthlyEtfDiv) * 12)}</td></tr>
-      <tr><td class="text-muted">　投資流出：定期定額 (${fmt(m.monthlyDcaTotal)}) + 儲蓄會 (${fmt(m.monthlySavClub)}) + 房支</td><td class="num">-${fmt(m.monthlyDcaTotal + m.monthlySavClub + (Number(cf.houseExpense) || 0))}</td><td class="num">-${fmt((m.monthlyDcaTotal + m.monthlySavClub + (Number(cf.houseExpense) || 0)) * 12)}</td></tr>
+      <tr><td class="text-muted">　投資流出：定期定額 (${fmt(m.monthlyDcaTotal)}) + 其他資產 (${fmt(m.monthlySavClub)}) + 房支</td><td class="num">-${fmt(m.monthlyDcaTotal + m.monthlySavClub + (Number(cf.houseExpense) || 0))}</td><td class="num">-${fmt((m.monthlyDcaTotal + m.monthlySavClub + (Number(cf.houseExpense) || 0)) * 12)}</td></tr>
       <tr class="total-row"><td>投資現金流淨額</td><td class="num text-error">${fmt(m.netInvestCF)}</td><td class="num text-error">${fmt(m.netInvestCF * 12)}</td></tr>
       <tr><td class="text-muted">　貸款還本金 (${fmt(m.monthlyLoanPrincipal)}) ＋ 利息費用 (${fmt(m.monthlyInterestExp)})</td><td class="num">-${fmt(m.monthlyLoanPayment)}</td><td class="num">-${fmt(m.monthlyLoanPayment * 12)}</td></tr>
       <tr class="total-row"><td>融資現金流淨額（即時連動貸款試算表）</td><td class="num text-error">${fmt(m.netFinCF)}</td><td class="num text-error">${fmt(m.netFinCF * 12)}</td></tr>
@@ -663,7 +663,7 @@
       `年度目標 NT$${fmt(cf.annualTargetAccumulation)}，目前年化累積 NT$${fmt(m.annualBaseAccumulation)}（達成率 ${goalPct.toFixed(1)}%）`;
     const dcaAll = [
       { name: "房信貸本金償還 (連動貸款表)", cat: "負債減少", m: m.monthlyLoanPrincipal, y: m.monthlyLoanPrincipal * 12 },
-      { name: "員工儲蓄會 (含年度加碼)", cat: "員工儲蓄", m: m.monthlySavClub, y: m.monthlySavClub * 12 + (state.savingsClub.quarterlyBonus || 0) * (state.savingsClub.bonusFreqPerYear || 0) },
+      { name: "其他資產 (含年度加碼)", cat: "其他資產", m: m.monthlySavClub, y: m.monthlySavClub * 12 + (state.savingsClub.quarterlyBonus || 0) * (state.savingsClub.bonusFreqPerYear || 0) },
       ...(cf.dcaItems || []).map(x => ({ name: x.name, cat: x.category, m: x.monthlyAmount, y: x.monthlyAmount * 12 }))
     ];
     const dcaTotY = dcaAll.reduce((s, d) => s + d.y, 0) || 1;
@@ -708,18 +708,18 @@
       Charts.drawDonut("chartDonutAlloc", "legendDonutAlloc", [
         { label: "台股", value: m.twVal },
         { label: "美股", value: m.usValTwd },
-        { label: "儲蓄會", value: m.scTotal },
+        { label: "其他資產", value: m.scTotal },
         { label: "日股", value: m.jpValTwd },
         { label: "貸款已還本金", value: m.loanPack.totals.totalPaidPrincipal },
         { label: "現金存款", value: m.totalCash },
         { label: "美債與基金", value: m.usBondTwd + m.twdFund }
       ], "投資報表總計", (m.investmentReportTotal / 10000).toFixed(0) + " 萬");
 
-      // Combine Top 10 single holdings (merging 玉山金現股 + 儲蓄會)
+      // Combine Top 10 single holdings (merging 玉山金現股 + 其他資產)
       const combined = [];
       state.holdings.tw.forEach(h => {
         if ((h.ticker || "").startsWith("2884")) {
-          combined.push({ label: "玉山金 (含儲蓄會)", sub: "台股 + 儲蓄會", value: h.shares * h.price + m.scStockVal, colorIdx: 2 });
+          combined.push({ label: "玉山金 (含其他資產)", sub: "台股 + 其他資產", value: h.shares * h.price + m.scStockVal, colorIdx: 2 });
         } else {
           combined.push({ label: h.name, sub: "台股", value: h.shares * h.price, colorIdx: 0 });
         }
@@ -793,7 +793,7 @@
     if (activeTab === "cashflow") {
       const series = [
         { name: "經常月收(薪/租/ETF)", values: m.monthlyInflowRows.map(r => r.base), color: pal.c[0] },
-        { name: "儲蓄會配息", values: m.monthlyInflowRows.map(r => r.savDiv || 0), color: pal.c[5] },
+        { name: "其他資產配息", values: m.monthlyInflowRows.map(r => r.savDiv || 0), color: pal.c[5] },
         { name: "固定2個月", values: m.monthlyInflowRows.map(r => r.fix2 || 0), color: pal.c[3] },
         { name: "季度獎金", values: m.monthlyInflowRows.map(r => r.bonus || 0), color: pal.c[1] },
         { name: "保留50%", values: m.monthlyInflowRows.map(r => r.retain || 0), color: pal.c[2] }

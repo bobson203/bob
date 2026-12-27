@@ -29,7 +29,7 @@ window.DEMO_DATA = {
   },
   savingsClub: {
     ticker: "2884.TW",
-    stockName: "玉山金 (儲蓄會)",
+    stockName: "玉山金",
     shares: 20000,
     price: 30.00,
     cash: 30000,
